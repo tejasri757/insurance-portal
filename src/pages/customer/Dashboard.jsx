@@ -49,7 +49,7 @@ export default function CustomerDashboard() {
         </Link>
         <Link to="/customer/policies" className="btn btn-secondary">
           <ClipboardDocumentListIcon className="sidebar-icon" />
-          File a Claim
+          View My Policies
         </Link>
       </div>
 

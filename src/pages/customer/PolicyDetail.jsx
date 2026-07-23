@@ -52,7 +52,7 @@ export default function PolicyDetail() {
   }
 
   const claimAmount = Number(form.claim_amount);
-  const estimatedPayout = claimAmount - policy.deductible;
+  const estimatedPayout = Math.max(0, claimAmount - policy.deductible);
   const descTooShort =
     form.loss_description !== '' && form.loss_description.trim().length < 10;
 

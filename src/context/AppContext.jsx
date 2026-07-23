@@ -167,7 +167,7 @@ export function AppProvider({ children }) {
       };
     }
 
-    const payout = claimAmount - policy.deductible;
+    const payout = Math.max(0, claimAmount - policy.deductible);
     const claim_id = `CLM-${Date.now()}`;
     const newClaim = {
       claim_id,

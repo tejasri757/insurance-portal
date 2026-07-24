@@ -32,8 +32,17 @@ export default function PolicyDetail() {
 
   const policyClaims = claims.filter(c => c.policyId === policy.id);
 
+  const amountError = form.amount !== '' && Number(form.amount) > policy.coverage
+    ? `Claim amount cannot exceed the coverage limit of $${policy.coverage}.`
+    : '';
+  const lossDateError = form.lossDate !== '' &&
+    (form.lossDate < policy.effective || form.lossDate > policy.expiry)
+    ? `Loss date must fall inside the policy coverage period (${policy.effective} to ${policy.expiry}).`
+    : '';
+
   const submitClaim = (e) => {
     e.preventDefault();
+    if (amountError || lossDateError) return;
     const claim = fileClaim(policy.id, {
       amount: Number(form.amount),
       lossDate: form.lossDate,
@@ -74,13 +83,15 @@ export default function PolicyDetail() {
           <label style={label}>Claim Amount</label>
           <input style={input} type="number" required value={form.amount}
             onChange={e => setForm({ ...form, amount: e.target.value })} />
+          {amountError && <p style={{color:'#DC2626', fontSize:'14px'}}>{amountError}</p>}
           <label style={label}>Loss Date</label>
           <input style={input} type="date" required value={form.lossDate}
             onChange={e => setForm({ ...form, lossDate: e.target.value })} />
+          {lossDateError && <p style={{color:'#DC2626', fontSize:'14px'}}>{lossDateError}</p>}
           <label style={label}>Description</label>
           <input style={input} type="text" required value={form.description}
             onChange={e => setForm({ ...form, description: e.target.value })} />
-          <button style={button} type="submit">Submit Claim</button>
+          <button style={button} type="submit" disabled={!!(amountError || lossDateError)}>Submit Claim</button>
           {result && (
             <p style={{color:'#059669', fontSize:'14px'}}>
               Claim {result.id} filed. Estimated payout ${result.payout}.

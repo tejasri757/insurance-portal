@@ -1,84 +1,53 @@
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import ClaimCard from '../../components/ClaimCard';
+import StatusBadge from '../../components/StatusBadge';
 
-const PRIORITY = {
-  FNOL: 0,
-  UNDER_REVIEW: 1,
-  APPROVED: 2,
-  REJECTED: 3,
-  CLOSED: 4,
-};
+const page = { minHeight:'100vh', background:'#F8FAFC', padding:'24px' };
+const card = { background:'#FFFFFF', border:'1px solid #E2E8F0', borderRadius:'12px',
+  padding:'20px', marginBottom:'16px', maxWidth:'560px' };
+const button = { background:'#2563EB', color:'#FFFFFF', border:'none', borderRadius:'6px',
+  padding:'8px 14px', fontSize:'13px', fontWeight:600, cursor:'pointer', marginRight:'8px' };
+const approve = { ...button, background:'#059669' };
+const reject = { ...button, background:'#DC2626' };
+const secondary = { ...button, background:'#FFFFFF', color:'#2563EB', border:'1px solid #2563EB' };
+
+const order = { FNOL:0, UNDER_REVIEW:1, APPROVED:2, REJECTED:3, CLOSED:4 };
 
 export default function ClaimsQueue() {
-  const { currentUser, claims, updateClaimStatus } = useApp();
-  const [error, setError] = useState('');
-
-  const sorted = [...claims].sort(
-    (a, b) => (PRIORITY[a.status] ?? 9) - (PRIORITY[b.status] ?? 9)
-  );
-
-  function act(claimId, newStatus) {
-    const res = updateClaimStatus(claimId, newStatus, currentUser.id);
-    setError(res.success ? '' : res.error);
-  }
+  const { claims, updateClaimStatus } = useApp();
+  const navigate = useNavigate();
+  const sorted = [...claims].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
 
   return (
-    <div>
-      <h1 className="page-title">Claims Queue</h1>
-      <p className="page-subtitle">
-        Prioritized claims — new FNOL claims first.
-      </p>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {sorted.length === 0 ? (
-        <div className="empty-state card">No claims in the queue.</div>
-      ) : (
-        <div className="card-grid grid-2">
-          {sorted.map((c) => (
-            <ClaimCard key={c.claim_id} claim={c} showCustomer>
-              <div className="flex-gap">
-                {c.status === 'FNOL' && (
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => act(c.claim_id, 'UNDER_REVIEW')}
-                  >
-                    Start Review
-                  </button>
-                )}
-                {c.status === 'UNDER_REVIEW' && (
-                  <>
-                    <button
-                      className="btn btn-success"
-                      onClick={() => act(c.claim_id, 'APPROVED')}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      className="btn btn-danger"
-                      onClick={() => act(c.claim_id, 'REJECTED')}
-                    >
-                      Reject
-                    </button>
-                  </>
-                )}
-                {c.status === 'APPROVED' && (
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => act(c.claim_id, 'CLOSED')}
-                  >
-                    Close Claim
-                  </button>
-                )}
-                {(c.status === 'REJECTED' || c.status === 'CLOSED') && (
-                  <span className="text-muted">Read only</span>
-                )}
-              </div>
-            </ClaimCard>
-          ))}
+    <div style={page}>
+      <h1 style={{color:'#1E3A5F', fontWeight:600}}>Claims Queue</h1>
+      {sorted.map(c => (
+        <div key={c.id} style={card}>
+          <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+            <strong style={{color:'#1E293B'}}>{c.id} — {c.policyId}</strong>
+            <StatusBadge status={c.status} />
+          </div>
+          <div style={{color:'#64748B', fontSize:'14px', margin:'8px 0'}}>
+            ${c.amount} claimed · deductible ${c.deductible} · payout ${c.payout} · loss {c.lossDate}
+            <br />{c.description}
+          </div>
+          {c.status === 'FNOL' && (
+            <button style={button} onClick={() => updateClaimStatus(c.id, 'UNDER_REVIEW')}>
+              Start Review
+            </button>
+          )}
+          {c.status === 'UNDER_REVIEW' && (
+            <>
+              <button style={approve} onClick={() => updateClaimStatus(c.id, 'APPROVED')}>Approve</button>
+              <button style={reject} onClick={() => updateClaimStatus(c.id, 'REJECTED')}>Reject</button>
+            </>
+          )}
+          {c.status === 'APPROVED' && (
+            <button style={button} onClick={() => updateClaimStatus(c.id, 'CLOSED')}>Close Claim</button>
+          )}
         </div>
-      )}
+      ))}
+      <button style={secondary} onClick={() => navigate('/agent/dashboard')}>Back to Dashboard</button>
     </div>
   );
 }

@@ -1,84 +1,47 @@
-import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import ClaimCard from '../../components/ClaimCard';
+import StatusBadge from '../../components/StatusBadge';
 
-const PRIORITY = {
-  FNOL: 0,
-  UNDER_REVIEW: 1,
-  APPROVED: 2,
-  REJECTED: 3,
-  CLOSED: 4,
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', marginBottom: '16px'
 };
+const btn = (bg) => ({ background: bg, color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', marginRight: '8px' });
+
+const order = { FNOL: 0, UNDER_REVIEW: 1, APPROVED: 2, REJECTED: 3, CLOSED: 4 };
 
 export default function ClaimsQueue() {
-  const { currentUser, claims, updateClaimStatus } = useApp();
-  const [error, setError] = useState('');
+  const { claims, updateClaimStatus } = useApp();
 
-  const sorted = [...claims].sort(
-    (a, b) => (PRIORITY[a.status] ?? 9) - (PRIORITY[b.status] ?? 9)
-  );
-
-  function act(claimId, newStatus) {
-    const res = updateClaimStatus(claimId, newStatus, currentUser.id);
-    setError(res.success ? '' : res.error);
-  }
+  const sorted = [...claims].sort((a, b) => (order[a.status] ?? 99) - (order[b.status] ?? 99));
 
   return (
-    <div>
-      <h1 className="page-title">Claims Queue</h1>
-      <p className="page-subtitle">
-        Prioritized claims — new FNOL claims first.
-      </p>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {sorted.length === 0 ? (
-        <div className="empty-state card">No claims in the queue.</div>
-      ) : (
-        <div className="card-grid grid-2">
-          {sorted.map((c) => (
-            <ClaimCard key={c.claim_id} claim={c} showCustomer>
-              <div className="flex-gap">
-                {c.status === 'FNOL' && (
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => act(c.claim_id, 'UNDER_REVIEW')}
-                  >
-                    Start Review
-                  </button>
-                )}
-                {c.status === 'UNDER_REVIEW' && (
-                  <>
-                    <button
-                      className="btn btn-success"
-                      onClick={() => act(c.claim_id, 'APPROVED')}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      className="btn btn-danger"
-                      onClick={() => act(c.claim_id, 'REJECTED')}
-                    >
-                      Reject
-                    </button>
-                  </>
-                )}
-                {c.status === 'APPROVED' && (
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => act(c.claim_id, 'CLOSED')}
-                  >
-                    Close Claim
-                  </button>
-                )}
-                {(c.status === 'REJECTED' || c.status === 'CLOSED') && (
-                  <span className="text-muted">Read only</span>
-                )}
-              </div>
-            </ClaimCard>
-          ))}
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>Claims Queue</h1>
+      {sorted.map(c => (
+        <div key={c.id} style={card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ color: '#1E293B' }}>{c.id} · {c.policyId}</strong>
+            <StatusBadge status={c.status} />
+          </div>
+          <div style={{ color: '#64748B', fontSize: '14px', marginTop: '10px', lineHeight: 1.7 }}>
+            <div>{c.description}</div>
+            <div>Amount: ${c.amount.toLocaleString()} · Deductible: ${c.deductible.toLocaleString()}</div>
+            <div>Payout: ${c.payout.toLocaleString()} · Loss Date: {c.lossDate}</div>
+          </div>
+          <div style={{ marginTop: '14px' }}>
+            {c.status === 'FNOL' && (
+              <button style={btn('#2563EB')} onClick={() => updateClaimStatus(c.id, 'UNDER_REVIEW')}>Start Review</button>
+            )}
+            {c.status === 'UNDER_REVIEW' && (
+              <>
+                <button style={btn('#059669')} onClick={() => updateClaimStatus(c.id, 'APPROVED')}>Approve</button>
+                <button style={btn('#DC2626')} onClick={() => updateClaimStatus(c.id, 'REJECTED')}>Reject</button>
+              </>
+            )}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }

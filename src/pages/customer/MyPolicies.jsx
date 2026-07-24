@@ -1,52 +1,40 @@
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import PolicyCard from '../../components/PolicyCard';
+import StatusBadge from '../../components/StatusBadge';
 
-const TABS = [
-  { key: 'ALL', label: 'All' },
-  { key: 'ACTIVE', label: 'Active' },
-  { key: 'QUOTE', label: 'Quotes' },
-  { key: 'CANCELLED', label: 'Cancelled' },
-];
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', cursor: 'pointer'
+};
 
 export default function MyPolicies() {
-  const { currentUser, getPoliciesForUser } = useApp();
-  const [tab, setTab] = useState('ALL');
-  const policies = getPoliciesForUser(currentUser.id);
+  const navigate = useNavigate();
+  const { policies, currentUser } = useApp();
+  if (!currentUser) return null;
 
-  const filtered =
-    tab === 'ALL' ? policies : policies.filter((p) => p.status === tab);
+  const mine = policies.filter(p => p.owner === currentUser.id);
 
   return (
-    <div>
-      <h1 className="page-title">My Policies</h1>
-      <p className="page-subtitle">All policies and quotes on your account.</p>
-
-      <div className="filter-tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={`filter-tab${tab === t.key ? ' active' : ''}`}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>My Policies</h1>
+      {mine.length === 0 && <p style={{ color: '#64748B' }}>You have no policies yet.</p>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px', marginTop: '16px' }}>
+        {mine.map(p => (
+          <div key={p.id} style={card} onClick={() => navigate(`/customer/policies/${p.id}`)}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ color: '#1E293B' }}>{p.id}</strong>
+              <StatusBadge status={p.status} />
+            </div>
+            <div style={{ color: '#64748B', fontSize: '14px', marginTop: '10px', lineHeight: 1.7 }}>
+              <div>{p.type} · {p.state}</div>
+              <div>Premium: ${p.premium}/yr</div>
+              <div>Coverage: ${p.coverage.toLocaleString()}</div>
+              <div>Deductible: ${p.deductible.toLocaleString()}</div>
+            </div>
+          </div>
         ))}
       </div>
-
-      {filtered.length === 0 ? (
-        <div className="empty-state card">No policies in this category.</div>
-      ) : (
-        <div className="card-grid grid-2">
-          {filtered.map((p) => (
-            <PolicyCard
-              key={p.policy_id}
-              policy={p}
-              to={`/customer/policies/${p.policy_id}`}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

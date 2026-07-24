@@ -1,73 +1,40 @@
-import { Link } from 'react-router-dom';
-import { QueueListIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
 import { useApp } from '../../context/AppContext';
 
-export default function AgentDashboard() {
-  const { policies, claims, activity, users } = useApp();
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
+};
+const kpiLabel = { color: '#64748B', fontSize: '13px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' };
+const kpiValue = { color: '#1E293B', fontSize: '32px', fontWeight: 700 };
+
+export default function Dashboard() {
+  const { policies, claims, currentUser } = useApp();
+  if (!currentUser) return null;
 
   const totalPolicies = policies.length;
-  const totalCustomers = users.filter((u) => u.role === 'customer').length;
-  const openClaims = claims.filter(
-    (c) => c.status === 'FNOL' || c.status === 'UNDER_REVIEW'
-  ).length;
-  const pendingQuotes = policies.filter((p) => p.status === 'QUOTE').length;
+  const activePolicies = policies.filter(p => p.status === 'ACTIVE').length;
+  const openClaims = claims.filter(c => c.status === 'FNOL' || c.status === 'UNDER_REVIEW').length;
+  const totalPayout = claims.reduce((sum, c) => sum + (c.payout || 0), 0);
 
-  const recentActivity = activity.slice(0, 10);
+  const metrics = [
+    { label: 'Total Policies', value: totalPolicies },
+    { label: 'Active Policies', value: activePolicies },
+    { label: 'Open Claims', value: openClaims },
+    { label: 'Total Payout Exposure', value: `$${totalPayout.toLocaleString()}` }
+  ];
 
   return (
-    <div>
-      <h1 className="page-title">Agent Dashboard</h1>
-      <p className="page-subtitle">Portfolio overview and recent activity.</p>
-
-      <div className="card-grid grid-4">
-        <div className="stat-card navy">
-          <div className="stat-label">Total Policies</div>
-          <div className="stat-value">{totalPolicies}</div>
-        </div>
-        <div className="stat-card blue">
-          <div className="stat-label">Total Customers</div>
-          <div className="stat-value">{totalCustomers}</div>
-        </div>
-        <div className="stat-card amber">
-          <div className="stat-label">Open Claims</div>
-          <div className="stat-value">{openClaims}</div>
-        </div>
-        <div className="stat-card green">
-          <div className="stat-label">Pending Quotes</div>
-          <div className="stat-value">{pendingQuotes}</div>
-        </div>
-      </div>
-
-      <div className="flex-gap mt-24">
-        <Link to="/agent/claims" className="btn btn-primary">
-          <QueueListIcon className="sidebar-icon" />
-          Review Claims Queue
-        </Link>
-        <Link to="/agent/policies" className="btn btn-secondary">
-          <DocumentTextIcon className="sidebar-icon" />
-          View All Policies
-        </Link>
-      </div>
-
-      <h2 className="section-title">Recent Activity</h2>
-      <div className="card">
-        {recentActivity.length === 0 ? (
-          <div className="empty-state">No recent activity.</div>
-        ) : (
-          <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {recentActivity.map((a) => (
-              <li
-                key={a.id}
-                style={{
-                  paddingBottom: 8,
-                  borderBottom: '1px solid var(--color-border)',
-                }}
-              >
-                {a.message}
-              </li>
-            ))}
-          </ul>
-        )}
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>Agent Dashboard</h1>
+      <p style={{ color: '#64748B' }}>Welcome, {currentUser.name}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginTop: '24px' }}>
+        {metrics.map(m => (
+          <div key={m.label} style={card}>
+            <div style={kpiLabel}>{m.label}</div>
+            <div style={kpiValue}>{m.value}</div>
+          </div>
+        ))}
       </div>
     </div>
   );

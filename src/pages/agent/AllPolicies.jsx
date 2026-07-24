@@ -1,117 +1,57 @@
-import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import StatusBadge from '../../components/StatusBadge';
-import { formatCurrency, formatLob } from '../../utils/format';
+
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', overflowX: 'auto'
+};
+const th = { textAlign: 'left', color: '#64748B', fontSize: '12px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', padding: '10px 12px', borderBottom: '1px solid #E2E8F0' };
+const td = { color: '#1E293B', fontSize: '14px', padding: '10px 12px', borderBottom: '1px solid #F1F5F9' };
+const bindBtn = { background: '#2563EB', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' };
 
 export default function AllPolicies() {
-  const { currentUser, policies, updatePolicyStatus } = useApp();
-  const [search, setSearch] = useState('');
-  const [pending, setPending] = useState(null); // policy awaiting bind confirmation
-  const [error, setError] = useState('');
+  const { policies, bindPolicy } = useApp();
 
-  const q = search.trim().toLowerCase();
-  const filtered = policies.filter(
-    (p) =>
-      !q ||
-      p.customer_name.toLowerCase().includes(q) ||
-      p.policy_id.toLowerCase().includes(q)
-  );
-
-  function confirmBind() {
-    const res = updatePolicyStatus(pending.policy_id, 'ACTIVE', currentUser.id);
-    if (!res.success) setError(res.error);
-    else setError('');
-    setPending(null);
-  }
+  const bind = (id) => {
+    if (window.confirm(`Bind policy ${id}? This will make it ACTIVE.`)) {
+      bindPolicy(id);
+    }
+  };
 
   return (
-    <div>
-      <h1 className="page-title">All Policies</h1>
-      <p className="page-subtitle">Every policy across all customers.</p>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      <div className="form-group" style={{ maxWidth: 360 }}>
-        <input
-          className="form-input"
-          placeholder="Search by customer name or policy ID"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="empty-state card">No matching policies.</div>
-      ) : (
-        <table className="data-table">
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>All Policies</h1>
+      <div style={card}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
-              <th>Policy ID</th>
-              <th>Customer</th>
-              <th>Type</th>
-              <th>State</th>
-              <th>Status</th>
-              <th>Premium</th>
-              <th>Coverage</th>
-              <th>Actions</th>
+              <th style={th}>Policy</th>
+              <th style={th}>Owner</th>
+              <th style={th}>Type</th>
+              <th style={th}>State</th>
+              <th style={th}>Premium</th>
+              <th style={th}>Status</th>
+              <th style={th}>Action</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((p) => (
-              <tr key={p.policy_id}>
-                <td>{p.policy_id}</td>
-                <td>{p.customer_name}</td>
-                <td>{formatLob(p.line_of_business)}</td>
-                <td>{p.state}</td>
-                <td><StatusBadge status={p.status} /></td>
-                <td>{formatCurrency(p.premium)}/yr</td>
-                <td>{formatCurrency(p.coverage_limit)}</td>
-                <td>
-                  {p.status === 'QUOTE' && (
-                    <button
-                      className="btn btn-success"
-                      onClick={() => setPending(p)}
-                    >
-                      Bind Policy
-                    </button>
-                  )}
-                  {p.status === 'ACTIVE' && (
-                    <button className="btn btn-secondary" disabled>
-                      View
-                    </button>
-                  )}
-                  {p.status === 'CANCELLED' && (
-                    <span className="text-muted">Cancelled</span>
-                  )}
+            {policies.map(p => (
+              <tr key={p.id}>
+                <td style={td}>{p.id}</td>
+                <td style={td}>{p.owner}</td>
+                <td style={td}>{p.type}</td>
+                <td style={td}>{p.state}</td>
+                <td style={td}>${p.premium}</td>
+                <td style={td}><StatusBadge status={p.status} /></td>
+                <td style={td}>
+                  {p.status === 'QUOTE' && <button style={bindBtn} onClick={() => bind(p.id)}>Bind Policy</button>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      )}
-
-      {pending && (
-        <div className="modal-overlay" role="dialog" aria-modal="true">
-          <div className="modal">
-            <h3>Confirm Bind</h3>
-            <p>
-              Bind {pending.policy_id} for {pending.customer_name}?
-            </p>
-            <p className="text-muted">
-              Coverage: {formatCurrency(pending.coverage_limit)} | Premium:{' '}
-              {formatCurrency(pending.premium)}/yr
-            </p>
-            <div className="flex-gap mt-16">
-              <button className="btn btn-secondary" onClick={() => setPending(null)}>
-                Cancel
-              </button>
-              <button className="btn btn-success" onClick={confirmBind}>
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,83 +1,46 @@
-import { Link } from 'react-router-dom';
-import { DocumentPlusIcon, ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import PolicyCard from '../../components/PolicyCard';
-import ClaimCard from '../../components/ClaimCard';
-import { formatCurrency } from '../../utils/format';
 
-export default function CustomerDashboard() {
-  const { currentUser, getPoliciesForUser, getClaimsForUser } = useApp();
-  const policies = getPoliciesForUser(currentUser.id);
-  const claims = getClaimsForUser(currentUser.id);
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
+};
+const primaryBtn = {
+  background: '#2563EB', color: '#fff', border: 'none', borderRadius: '6px',
+  padding: '10px 16px', fontSize: '14px', fontWeight: 600, cursor: 'pointer'
+};
 
-  const activePolicies = policies.filter((p) => p.status === 'ACTIVE');
-  const openClaims = claims.filter(
-    (c) => c.status === 'FNOL' || c.status === 'UNDER_REVIEW'
-  );
-  const totalCoverage = activePolicies.reduce(
-    (sum, p) => sum + p.coverage_limit,
-    0
-  );
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const { currentUser, policies, claims } = useApp();
 
-  const recentPolicies = [...policies].slice(-3).reverse();
-  const recentClaims = [...claims].slice(-3).reverse();
+  if (!currentUser) return null;
+
+  const myPolicies = policies.filter(p => p.owner === currentUser.id);
+  const myPolicyIds = myPolicies.map(p => p.id);
+  const myClaims = claims.filter(c => myPolicyIds.includes(c.policyId));
 
   return (
-    <div>
-      <h1 className="page-title">Welcome back, {currentUser.name}</h1>
-      <p className="page-subtitle">Here is an overview of your coverage.</p>
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>Welcome, {currentUser.name}</h1>
+      <p style={{ color: '#64748B' }}>Customer Dashboard</p>
 
-      <div className="card-grid grid-3">
-        <div className="stat-card green">
-          <div className="stat-label">Active Policies</div>
-          <div className="stat-value">{activePolicies.length}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', margin: '24px 0' }}>
+        <div style={card}>
+          <div style={{ color: '#64748B', fontSize: '13px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>My Policies</div>
+          <div style={{ color: '#1E293B', fontSize: '32px', fontWeight: 700 }}>{myPolicies.length}</div>
         </div>
-        <div className="stat-card amber">
-          <div className="stat-label">Open Claims</div>
-          <div className="stat-value">{openClaims.length}</div>
-        </div>
-        <div className="stat-card blue">
-          <div className="stat-label">Total Coverage</div>
-          <div className="stat-value">{formatCurrency(totalCoverage)}</div>
+        <div style={card}>
+          <div style={{ color: '#64748B', fontSize: '13px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>My Claims</div>
+          <div style={{ color: '#1E293B', fontSize: '32px', fontWeight: 700 }}>{myClaims.length}</div>
         </div>
       </div>
 
-      <div className="flex-gap mt-24">
-        <Link to="/customer/quote" className="btn btn-primary">
-          <DocumentPlusIcon className="sidebar-icon" />
-          Start New Quote
-        </Link>
-        <Link to="/customer/policies" className="btn btn-secondary">
-          <ClipboardDocumentListIcon className="sidebar-icon" />
-          File a Claim
-        </Link>
+      <div style={{ display: 'flex', gap: '12px' }}>
+        <button style={primaryBtn} onClick={() => navigate('/customer/quote')}>Start New Quote</button>
+        <button style={primaryBtn} onClick={() => navigate('/customer/policies')}>View My Policies</button>
       </div>
-
-      <h2 className="section-title">Recent Policies</h2>
-      {recentPolicies.length === 0 ? (
-        <div className="empty-state card">No policies yet.</div>
-      ) : (
-        <div className="card-grid grid-3">
-          {recentPolicies.map((p) => (
-            <PolicyCard
-              key={p.policy_id}
-              policy={p}
-              to={`/customer/policies/${p.policy_id}`}
-            />
-          ))}
-        </div>
-      )}
-
-      <h2 className="section-title">Recent Claims</h2>
-      {recentClaims.length === 0 ? (
-        <div className="empty-state card">No claims filed yet.</div>
-      ) : (
-        <div className="card-grid grid-3">
-          {recentClaims.map((c) => (
-            <ClaimCard key={c.claim_id} claim={c} />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

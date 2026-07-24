@@ -1,207 +1,91 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import StatusBadge from '../../components/StatusBadge';
-import ClaimCard from '../../components/ClaimCard';
-import LobIcon from '../../components/LobIcon';
-import { LOSS_TYPES } from '../../data/initialState';
-import { formatCurrency, formatDate, formatLob } from '../../utils/format';
+
+const wrap = { padding: '24px', background: '#F8FAFC', minHeight: '100vh' };
+const card = {
+  background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px',
+  padding: '24px', maxWidth: '560px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
+};
+const label = { display: 'block', color: '#64748B', fontSize: '12px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px', marginTop: '14px' };
+const input = { width: '100%', boxSizing: 'border-box', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '8px 10px', fontSize: '14px' };
+const primaryBtn = { background: '#2563EB', color: '#fff', border: 'none', borderRadius: '6px', padding: '10px 16px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', marginTop: '16px' };
 
 export default function PolicyDetail() {
   const { id } = useParams();
-  const { currentUser, getPolicyById, getClaimsForPolicy, fileClaim } = useApp();
-  const policy = getPolicyById(id);
-
-  const [form, setForm] = useState({
-    loss_date: '',
-    loss_type: '',
-    loss_description: '',
-    claim_amount: '',
-  });
+  const { policies, currentUser, fileClaim } = useApp();
+  const [form, setForm] = useState({ amount: '', lossDate: '', description: '' });
+  const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
-  if (!policy) {
-    return (
-      <div>
-        <div className="alert alert-error">Policy not found.</div>
-        <Link to="/customer/policies" className="btn btn-secondary">
-          Back to My Policies
-        </Link>
-      </div>
-    );
-  }
+  if (!currentUser) return null;
 
-  // Data isolation: a customer cannot view another customer's policy.
-  if (policy.user_id !== currentUser.id) {
+  const policy = policies.find(p => p.id === id);
+  if (!policy) return <div style={wrap}><h1 style={{ color: '#1E3A5F' }}>Policy not found</h1></div>;
+
+  if (policy.owner !== currentUser.id) {
     return (
-      <div>
-        <div className="alert alert-error">
-          You do not have access to this policy.
+      <div style={wrap}>
+        <div style={{ ...card, borderColor: '#FEE2E2' }}>
+          <h1 style={{ color: '#DC2626', fontWeight: 600, marginTop: 0 }}>Access denied</h1>
+          <p style={{ color: '#64748B' }}>You do not have permission to view this policy.</p>
         </div>
-        <Link to="/customer/policies" className="btn btn-secondary">
-          Back to My Policies
-        </Link>
       </div>
     );
   }
 
-  const claims = getClaimsForPolicy(policy.policy_id);
+  const set = (k, v) => setForm({ ...form, [k]: v });
 
-  function update(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  }
-
-  const claimAmount = Number(form.claim_amount);
-  const estimatedPayout = claimAmount - policy.deductible;
-  const descTooShort =
-    form.loss_description !== '' && form.loss_description.trim().length < 10;
-
-  function handleSubmit(e) {
-    e.preventDefault();
-    const res = fileClaim(form, policy.policy_id, currentUser.id);
-    setResult(res);
-    if (res.success) {
-      setForm({ loss_date: '', loss_type: '', loss_description: '', claim_amount: '' });
+  const submit = () => {
+    const amount = Number(form.amount);
+    if (!(amount > 0)) { setError('Claim amount must be greater than 0.'); return; }
+    if (amount > policy.coverage) { setError('Claim amount cannot exceed coverage limit.'); return; }
+    if (!form.lossDate) { setError('Loss date is required.'); return; }
+    if (form.lossDate < policy.effective || form.lossDate > policy.expiry) {
+      setError('Loss date must be within the policy period.'); return;
     }
-  }
+    setError('');
+    const res = fileClaim(policy.id, { amount, lossDate: form.lossDate, description: form.description });
+    setResult(res);
+    setForm({ amount: '', lossDate: '', description: '' });
+  };
 
   return (
-    <div>
-      <div className="flex-between mb-16">
-        <h1 className="page-title" style={{ margin: 0 }}>
-          Policy {policy.policy_id}
-        </h1>
-        <StatusBadge status={policy.status} />
-      </div>
-
-      {/* Policy information */}
-      <div className="card">
-        <div className="entity-card-title mb-16">
-          <LobIcon lob={policy.line_of_business} />
-          <strong>{formatLob(policy.line_of_business)} Policy</strong>
+    <div style={wrap}>
+      <h1 style={{ color: '#1E3A5F', fontWeight: 600 }}>Policy {policy.id}</h1>
+      <div style={card}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <strong style={{ color: '#1E293B' }}>{policy.type} · {policy.state}</strong>
+          <StatusBadge status={policy.status} />
         </div>
-        <div className="detail-grid">
-          <Detail label="Policy ID" value={policy.policy_id} />
-          <Detail label="Status" value={policy.status} />
-          <Detail label="Coverage Type" value={formatLob(policy.line_of_business)} />
-          <Detail label="State" value={policy.state} />
-          <Detail label="Coverage Limit" value={formatCurrency(policy.coverage_limit)} />
-          <Detail label="Deductible" value={formatCurrency(policy.deductible)} />
-          <Detail label="Annual Premium" value={`${formatCurrency(policy.premium)}/yr`} />
-          <Detail label="Monthly Premium" value={formatCurrency(policy.premium / 12)} />
-          <Detail label="Effective Date" value={formatDate(policy.effective_date)} />
-          <Detail label="Expiry Date" value={formatDate(policy.expiry_date)} />
+        <div style={{ color: '#64748B', fontSize: '14px', marginTop: '12px', lineHeight: 1.8 }}>
+          <div>Premium: ${policy.premium}/yr</div>
+          <div>Coverage: ${policy.coverage.toLocaleString()}</div>
+          <div>Deductible: ${policy.deductible.toLocaleString()}</div>
+          <div>Effective: {policy.effective}</div>
+          <div>Expiry: {policy.expiry}</div>
         </div>
       </div>
 
-      {/* File a claim */}
-      <h2 className="section-title">File a Claim</h2>
-      {policy.status === 'QUOTE' && (
-        <div className="alert alert-warning">
-          Policy must be active before filing claims. Contact your agent.
-        </div>
-      )}
-      {policy.status === 'CANCELLED' && (
-        <div className="alert alert-error">Policy cancelled</div>
-      )}
       {policy.status === 'ACTIVE' && (
-        <div className="card">
+        <div style={{ ...card, marginTop: '24px' }}>
+          <h2 style={{ color: '#1E3A5F', fontWeight: 600, marginTop: 0 }}>File a Claim</h2>
+          <label style={label}>Claim Amount ($)</label>
+          <input style={input} type="number" value={form.amount} onChange={e => set('amount', e.target.value)} />
+          <label style={label}>Loss Date</label>
+          <input style={input} type="date" value={form.lossDate} onChange={e => set('lossDate', e.target.value)} />
+          <label style={label}>Description</label>
+          <input style={input} value={form.description} onChange={e => set('description', e.target.value)} />
+          {error && <p style={{ color: '#DC2626', fontSize: '14px', marginTop: '12px' }}>{error}</p>}
           {result && (
-            <div className={`alert ${result.success ? 'alert-success' : 'alert-error'}`}>
-              {result.success
-                ? `Claim ${result.claim_id} filed successfully (FNOL). Estimated payout: ${formatCurrency(result.payout)}.`
-                : result.error}
-            </div>
+            <p style={{ color: '#059669', fontSize: '14px', marginTop: '12px' }}>
+              Claim {result.id} filed. Estimated payout: ${result.payout.toLocaleString()}
+            </p>
           )}
-          <form onSubmit={handleSubmit}>
-            <div className="detail-grid">
-              <div className="form-group">
-                <label className="form-label" htmlFor="loss_date">Loss Date</label>
-                <input
-                  id="loss_date"
-                  type="date"
-                  className="form-input"
-                  value={form.loss_date}
-                  onChange={(e) => update('loss_date', e.target.value)}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="loss_type">Loss Type</label>
-                <select
-                  id="loss_type"
-                  className="form-select"
-                  value={form.loss_type}
-                  onChange={(e) => update('loss_type', e.target.value)}
-                  required
-                >
-                  <option value="">Select loss type</option>
-                  {LOSS_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="claim_amount">Claim Amount ($)</label>
-                <input
-                  id="claim_amount"
-                  type="number"
-                  className="form-input"
-                  value={form.claim_amount}
-                  onChange={(e) => update('claim_amount', e.target.value)}
-                  required
-                />
-              </div>
-              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" htmlFor="loss_description">Loss Description</label>
-                <textarea
-                  id="loss_description"
-                  className="form-textarea"
-                  value={form.loss_description}
-                  onChange={(e) => update('loss_description', e.target.value)}
-                  required
-                />
-                <div className="form-helper">Minimum 10 characters</div>
-                {descTooShort && (
-                  <div className="form-error">
-                    Loss description must be at least 10 characters.
-                  </div>
-                )}
-              </div>
-            </div>
-            {form.claim_amount !== '' && (
-              <div className="alert alert-info">
-                Estimated payout: {formatCurrency(estimatedPayout)} (after{' '}
-                {formatCurrency(policy.deductible)} deductible)
-              </div>
-            )}
-            <button type="submit" className="btn btn-primary">
-              Submit Claim
-            </button>
-          </form>
+          <button style={primaryBtn} onClick={submit}>Submit Claim</button>
         </div>
       )}
-
-      {/* Claims history */}
-      <h2 className="section-title">Claims History</h2>
-      {claims.length === 0 ? (
-        <div className="empty-state card">No claims on this policy.</div>
-      ) : (
-        <div className="card-grid grid-2">
-          {claims.map((c) => (
-            <ClaimCard key={c.claim_id} claim={c} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Detail({ label, value }) {
-  return (
-    <div className="detail-item">
-      <div className="detail-label">{label}</div>
-      <div className="detail-value">{value}</div>
     </div>
   );
 }

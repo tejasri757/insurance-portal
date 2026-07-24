@@ -1,83 +1,47 @@
-import { Link } from 'react-router-dom';
-import { DocumentPlusIcon, ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import PolicyCard from '../../components/PolicyCard';
-import ClaimCard from '../../components/ClaimCard';
-import { formatCurrency } from '../../utils/format';
+
+const page = { minHeight:'100vh', background:'#F8FAFC', padding:'24px' };
+const card = { background:'#FFFFFF', border:'1px solid #E2E8F0', borderRadius:'12px',
+  padding:'20px', minWidth:'180px' };
+const button = { background:'#2563EB', color:'#FFFFFF', border:'none', borderRadius:'6px',
+  padding:'10px 16px', fontSize:'14px', fontWeight:600, cursor:'pointer', marginRight:'12px' };
 
 export default function CustomerDashboard() {
-  const { currentUser, getPoliciesForUser, getClaimsForUser } = useApp();
-  const policies = getPoliciesForUser(currentUser.id);
-  const claims = getClaimsForUser(currentUser.id);
+  const { policies, claims, currentUser, logout } = useApp();
+  const navigate = useNavigate();
 
-  const activePolicies = policies.filter((p) => p.status === 'ACTIVE');
-  const openClaims = claims.filter(
-    (c) => c.status === 'FNOL' || c.status === 'UNDER_REVIEW'
-  );
-  const totalCoverage = activePolicies.reduce(
-    (sum, p) => sum + p.coverage_limit,
-    0
-  );
-
-  const recentPolicies = [...policies].slice(-3).reverse();
-  const recentClaims = [...claims].slice(-3).reverse();
+  const myPolicies = policies.filter(p => p.owner === currentUser.id);
+  const myClaims = claims.filter(c => myPolicies.some(p => p.id === c.policyId));
 
   return (
-    <div>
-      <h1 className="page-title">Welcome back, {currentUser.name}</h1>
-      <p className="page-subtitle">Here is an overview of your coverage.</p>
+    <div style={page}>
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+        <h1 style={{color:'#1E3A5F', fontWeight:600}}>Welcome, {currentUser.name}</h1>
+        <button style={{...button, background:'#64748B'}} onClick={() => { logout(); navigate('/login'); }}>
+          Log out
+        </button>
+      </div>
 
-      <div className="card-grid grid-3">
-        <div className="stat-card green">
-          <div className="stat-label">Active Policies</div>
-          <div className="stat-value">{activePolicies.length}</div>
+      <div style={{display:'flex', gap:'16px', margin:'24px 0'}}>
+        <div style={card}>
+          <div style={{color:'#64748B', fontSize:'12px', fontWeight:500, textTransform:'uppercase'}}>My Policies</div>
+          <div style={{color:'#1E293B', fontSize:'28px', fontWeight:600}}>{myPolicies.length}</div>
         </div>
-        <div className="stat-card amber">
-          <div className="stat-label">Open Claims</div>
-          <div className="stat-value">{openClaims.length}</div>
+        <div style={card}>
+          <div style={{color:'#64748B', fontSize:'12px', fontWeight:500, textTransform:'uppercase'}}>Active Policies</div>
+          <div style={{color:'#1E293B', fontSize:'28px', fontWeight:600}}>
+            {myPolicies.filter(p => p.status === 'ACTIVE').length}
+          </div>
         </div>
-        <div className="stat-card blue">
-          <div className="stat-label">Total Coverage</div>
-          <div className="stat-value">{formatCurrency(totalCoverage)}</div>
+        <div style={card}>
+          <div style={{color:'#64748B', fontSize:'12px', fontWeight:500, textTransform:'uppercase'}}>My Claims</div>
+          <div style={{color:'#1E293B', fontSize:'28px', fontWeight:600}}>{myClaims.length}</div>
         </div>
       </div>
 
-      <div className="flex-gap mt-24">
-        <Link to="/customer/quote" className="btn btn-primary">
-          <DocumentPlusIcon className="sidebar-icon" />
-          Start New Quote
-        </Link>
-        <Link to="/customer/policies" className="btn btn-secondary">
-          <ClipboardDocumentListIcon className="sidebar-icon" />
-          File a Claim
-        </Link>
-      </div>
-
-      <h2 className="section-title">Recent Policies</h2>
-      {recentPolicies.length === 0 ? (
-        <div className="empty-state card">No policies yet.</div>
-      ) : (
-        <div className="card-grid grid-3">
-          {recentPolicies.map((p) => (
-            <PolicyCard
-              key={p.policy_id}
-              policy={p}
-              to={`/customer/policies/${p.policy_id}`}
-            />
-          ))}
-        </div>
-      )}
-
-      <h2 className="section-title">Recent Claims</h2>
-      {recentClaims.length === 0 ? (
-        <div className="empty-state card">No claims filed yet.</div>
-      ) : (
-        <div className="card-grid grid-3">
-          {recentClaims.map((c) => (
-            <ClaimCard key={c.claim_id} claim={c} />
-          ))}
-        </div>
-      )}
+      <button style={button} onClick={() => navigate('/customer/quote')}>Start New Quote</button>
+      <button style={button} onClick={() => navigate('/customer/policies')}>View My Policies</button>
     </div>
   );
 }

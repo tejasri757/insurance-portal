@@ -1,67 +1,42 @@
 import { useNavigate } from 'react-router-dom';
-import {
-  UserCircleIcon,
-  BriefcaseIcon,
-  ShieldCheckIcon,
-} from '@heroicons/react/24/outline';
 import { useApp } from '../context/AppContext';
+
+const page = { minHeight:'100vh', background:'#F8FAFC', padding:'48px 24px' };
+const card = { background:'#FFFFFF', border:'1px solid #E2E8F0', borderRadius:'12px',
+  padding:'24px', flex:1, maxWidth:'360px', boxShadow:'0 1px 3px rgba(0,0,0,0.06)' };
+const button = { display:'block', width:'100%', background:'#2563EB', color:'#FFFFFF',
+  border:'none', borderRadius:'6px', padding:'10px 16px', fontSize:'14px',
+  fontWeight:600, cursor:'pointer', marginBottom:'12px' };
 
 export default function Login() {
   const { login } = useApp();
   const navigate = useNavigate();
 
-  function handleLogin(userId) {
-    const user = login(userId);
-    if (!user) return;
-    navigate(user.role === 'agent' ? '/agent/dashboard' : '/customer/dashboard');
-  }
+  const signIn = (userId, path) => {
+    login(userId);
+    navigate(path);
+  };
 
   return (
-    <div className="login-page">
-      <div className="login-header">
-        <h1>
-          <ShieldCheckIcon
-            style={{ width: 36, height: 36, verticalAlign: 'middle' }}
-          />{' '}
-          ClearShield Insurance
-        </h1>
-        <p>Property &amp; Casualty Customer and Agent Portal</p>
-      </div>
-
-      <div className="login-cards">
-        <div className="login-card">
-          <UserCircleIcon className="login-card-icon" />
-          <div className="login-brand">Customer Login</div>
-          <h3>Manage your policies</h3>
-          <p className="text-muted">
-            View policies, request quotes, and file claims.
-          </p>
-          <button
-            className="btn btn-primary"
-            onClick={() => handleLogin('C001')}
-          >
-            Login as Alice Johnson
+    <div style={page}>
+      <h1 style={{color:'#1E3A5F', fontWeight:600, textAlign:'center'}}>ClearShield Insurance</h1>
+      <p style={{color:'#64748B', textAlign:'center', marginBottom:'32px'}}>
+        Select a portal to sign in
+      </p>
+      <div style={{display:'flex', gap:'24px', justifyContent:'center', flexWrap:'wrap'}}>
+        <div style={card}>
+          <h2 style={{color:'#1E3A5F', fontWeight:600, marginTop:0}}>Customer Login</h2>
+          <button style={button} onClick={() => signIn('C001', '/customer/dashboard')}>
+            Alice Johnson (C001)
           </button>
-          <button
-            className="btn btn-secondary"
-            onClick={() => handleLogin('C002')}
-          >
-            Login as Bob Smith
+          <button style={button} onClick={() => signIn('C002', '/customer/dashboard')}>
+            Bob Smith (C002)
           </button>
         </div>
-
-        <div className="login-card">
-          <BriefcaseIcon className="login-card-icon" />
-          <div className="login-brand">Agent Login</div>
-          <h3>Agent portal</h3>
-          <p className="text-muted">
-            Bind quotes, review claims, and track metrics.
-          </p>
-          <button
-            className="btn btn-primary"
-            onClick={() => handleLogin('A001')}
-          >
-            Login as Sarah Williams (Agent)
+        <div style={card}>
+          <h2 style={{color:'#1E3A5F', fontWeight:600, marginTop:0}}>Agent Login</h2>
+          <button style={button} onClick={() => signIn('A001', '/agent/dashboard')}>
+            Sarah Williams (A001)
           </button>
         </div>
       </div>

@@ -1,74 +1,46 @@
-import { Link } from 'react-router-dom';
-import { QueueListIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 
+const page = { minHeight:'100vh', background:'#F8FAFC', padding:'24px' };
+const card = { background:'#FFFFFF', border:'1px solid #E2E8F0', borderRadius:'12px',
+  padding:'20px', minWidth:'180px' };
+const button = { background:'#2563EB', color:'#FFFFFF', border:'none', borderRadius:'6px',
+  padding:'10px 16px', fontSize:'14px', fontWeight:600, cursor:'pointer', marginRight:'12px' };
+
+function Metric({ title, value }) {
+  return (
+    <div style={card}>
+      <div style={{color:'#64748B', fontSize:'12px', fontWeight:500, textTransform:'uppercase'}}>{title}</div>
+      <div style={{color:'#1E293B', fontSize:'28px', fontWeight:600}}>{value}</div>
+    </div>
+  );
+}
+
 export default function AgentDashboard() {
-  const { policies, claims, activity, users } = useApp();
+  const { policies, claims, currentUser, logout } = useApp();
+  const navigate = useNavigate();
 
-  const totalPolicies = policies.length;
-  const totalCustomers = users.filter((u) => u.role === 'customer').length;
-  const openClaims = claims.filter(
-    (c) => c.status === 'FNOL' || c.status === 'UNDER_REVIEW'
-  ).length;
-  const pendingQuotes = policies.filter((p) => p.status === 'QUOTE').length;
-
-  const recentActivity = activity.slice(0, 10);
+  const openClaims = claims.filter(c => c.status === 'FNOL' || c.status === 'UNDER_REVIEW').length;
+  const premium = policies.reduce((sum, p) => sum + p.premium, 0);
 
   return (
-    <div>
-      <h1 className="page-title">Agent Dashboard</h1>
-      <p className="page-subtitle">Portfolio overview and recent activity.</p>
-
-      <div className="card-grid grid-4">
-        <div className="stat-card navy">
-          <div className="stat-label">Total Policies</div>
-          <div className="stat-value">{totalPolicies}</div>
-        </div>
-        <div className="stat-card blue">
-          <div className="stat-label">Total Customers</div>
-          <div className="stat-value">{totalCustomers}</div>
-        </div>
-        <div className="stat-card amber">
-          <div className="stat-label">Open Claims</div>
-          <div className="stat-value">{openClaims}</div>
-        </div>
-        <div className="stat-card green">
-          <div className="stat-label">Pending Quotes</div>
-          <div className="stat-value">{pendingQuotes}</div>
-        </div>
+    <div style={page}>
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
+        <h1 style={{color:'#1E3A5F', fontWeight:600}}>Agent Dashboard — {currentUser.name}</h1>
+        <button style={{...button, background:'#64748B'}} onClick={() => { logout(); navigate('/login'); }}>
+          Log out
+        </button>
       </div>
 
-      <div className="flex-gap mt-24">
-        <Link to="/agent/claims" className="btn btn-primary">
-          <QueueListIcon className="sidebar-icon" />
-          Review Claims Queue
-        </Link>
-        <Link to="/agent/policies" className="btn btn-secondary">
-          <DocumentTextIcon className="sidebar-icon" />
-          View All Policies
-        </Link>
+      <div style={{display:'flex', gap:'16px', margin:'24px 0', flexWrap:'wrap'}}>
+        <Metric title="Total Policies" value={policies.length} />
+        <Metric title="Pending Quotes" value={policies.filter(p => p.status === 'QUOTE').length} />
+        <Metric title="Open Claims" value={openClaims} />
+        <Metric title="Total Premium" value={`$${premium}`} />
       </div>
 
-      <h2 className="section-title">Recent Activity</h2>
-      <div className="card">
-        {recentActivity.length === 0 ? (
-          <div className="empty-state">No recent activity.</div>
-        ) : (
-          <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {recentActivity.map((a) => (
-              <li
-                key={a.id}
-                style={{
-                  paddingBottom: 8,
-                  borderBottom: '1px solid var(--color-border)',
-                }}
-              >
-                {a.message}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <button style={button} onClick={() => navigate('/agent/policies')}>All Policies</button>
+      <button style={button} onClick={() => navigate('/agent/claims')}>Claims Queue</button>
     </div>
   );
 }

@@ -1,320 +1,119 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useApp, getStateMinPremium } from '../../context/AppContext';
-import LobIcon from '../../components/LobIcon';
-import {
-  LINES_OF_BUSINESS,
-  STATES,
-  MAX_COVERAGE_LIMIT,
-} from '../../data/initialState';
-import { formatCurrency, formatLob } from '../../utils/format';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { stateMins } from '../../data/initialState';
 
-const STEPS = ['Coverage Type', 'Policy Details', 'Review & Submit'];
-
-const LOB_DESCRIPTIONS = {
-  AUTO: 'Vehicle collision, theft & liability',
-  HOME: 'Dwelling, contents & liability',
-  COMMERCIAL: 'Business property & liability',
-  WORKERS_COMP: 'Employee injury coverage',
-};
+const page = { minHeight:'100vh', background:'#F8FAFC', padding:'24px' };
+const card = { background:'#FFFFFF', border:'1px solid #E2E8F0', borderRadius:'12px',
+  padding:'24px', maxWidth:'480px' };
+const label = { display:'block', color:'#64748B', fontSize:'12px', fontWeight:500,
+  textTransform:'uppercase', letterSpacing:'0.05em', marginBottom:'4px' };
+const input = { width:'100%', border:'1px solid #E2E8F0', borderRadius:'6px',
+  padding:'8px 10px', marginBottom:'16px', fontSize:'14px' };
+const button = { background:'#2563EB', color:'#FFFFFF', border:'none', borderRadius:'6px',
+  padding:'10px 16px', fontSize:'14px', fontWeight:600, cursor:'pointer', marginRight:'12px' };
+const secondary = { ...button, background:'#FFFFFF', color:'#2563EB', border:'1px solid #2563EB' };
 
 export default function NewQuote() {
-  const { currentUser, createQuote } = useApp();
+  const { createQuote } = useApp();
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({
-    line_of_business: '',
-    state: '',
-    coverage_limit: '',
-    deductible: '',
-    premium: '',
-    effective_date: '',
-    expiry_date: '',
+    type:'AUTO', state:'TX', coverage:100000, deductible:1000, premium:850,
+    effective:'2026-07-17', expiry:'2027-07-17'
   });
-  const [result, setResult] = useState(null);
 
-  function update(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  }
+  const set = (field, value) => setForm({ ...form, [field]: value });
 
-  // Real-time field-level validation for step 2.
-  const errors = {};
-  const coverage = Number(form.coverage_limit);
-  const deductible = Number(form.deductible);
-  const premium = Number(form.premium);
-  const minPremium = form.state ? getStateMinPremium(form.state) : null;
-
-  if (form.coverage_limit !== '') {
-    if (!Number.isFinite(coverage) || coverage <= 0) {
-      errors.coverage_limit = 'Coverage limit must be greater than 0.';
-    } else if (coverage > MAX_COVERAGE_LIMIT) {
-      errors.coverage_limit = `Coverage limit cannot exceed ${formatCurrency(
-        MAX_COVERAGE_LIMIT
-      )}.`;
+  const next = () => {
+    setError('');
+    if (step === 2) {
+      const min = stateMins[form.state]?.[form.type];
+      if (min && Number(form.premium) < min) {
+        setError(`Premium must be at least $${min} for ${form.type} in ${form.state}.`);
+        return;
+      }
+      if (Number(form.coverage) <= 0 || Number(form.coverage) > 5000000) {
+        setError('Coverage must be greater than 0 and at most $5,000,000.');
+        return;
+      }
+      if (Number(form.deductible) >= Number(form.coverage)) {
+        setError('Deductible must be less than the coverage limit.');
+        return;
+      }
     }
-  }
-  if (form.deductible !== '') {
-    if (!Number.isFinite(deductible) || deductible < 0) {
-      errors.deductible = 'Deductible must be 0 or greater.';
-    } else if (form.coverage_limit !== '' && deductible >= coverage) {
-      errors.deductible = 'Deductible must be less than the coverage limit.';
-    }
-  }
-  if (form.premium !== '') {
-    if (!Number.isFinite(premium) || premium <= 0) {
-      errors.premium = 'Annual premium must be greater than 0.';
-    } else if (minPremium && premium < minPremium) {
-      errors.premium = `Below the ${form.state} minimum of $${minPremium}.`;
-    }
-  }
-  if (form.effective_date && form.expiry_date) {
-    const eff = new Date(form.effective_date);
-    const exp = new Date(form.expiry_date);
-    const minExpiry = new Date(eff);
-    minExpiry.setFullYear(minExpiry.getFullYear() + 1);
-    if (exp < minExpiry) {
-      errors.expiry_date = 'Expiry date must be at least 1 year after start.';
-    }
-  }
+    setStep(step + 1);
+  };
 
-  const step2Complete =
-    form.state &&
-    form.coverage_limit &&
-    form.deductible !== '' &&
-    form.premium &&
-    form.effective_date &&
-    form.expiry_date &&
-    Object.keys(errors).length === 0;
-
-  const monthlyPremium = premium / 12;
-  const maxPayout = coverage - deductible;
-
-  function handleSubmit() {
-    const res = createQuote(form, currentUser.id);
-    setResult(res);
-  }
+  const submit = () => {
+    const id = createQuote({
+      type: form.type,
+      state: form.state,
+      coverage: Number(form.coverage),
+      deductible: Number(form.deductible),
+      premium: Number(form.premium),
+      effective: form.effective,
+      expiry: form.expiry
+    });
+    navigate(`/customer/policies/${id}`);
+  };
 
   return (
-    <div>
-      <h1 className="page-title">Start a New Quote</h1>
-      <p className="page-subtitle">Get covered in three quick steps.</p>
+    <div style={page}>
+      <h1 style={{color:'#1E3A5F', fontWeight:600}}>New Quote — Step {step} of 3</h1>
+      <div style={card}>
+        {step === 1 && (
+          <>
+            <label style={label}>Coverage Type</label>
+            <select style={input} value={form.type} onChange={e => set('type', e.target.value)}>
+              <option>AUTO</option>
+              <option>HOME</option>
+            </select>
+            <label style={label}>State</label>
+            <select style={input} value={form.state} onChange={e => set('state', e.target.value)}>
+              <option>TX</option><option>CA</option><option>NY</option><option>FL</option>
+            </select>
+          </>
+        )}
 
-      <div className="steps">
-        {STEPS.map((label, i) => {
-          const idx = i + 1;
-          const state =
-            idx < step ? 'done' : idx === step ? 'active' : '';
-          return (
-            <div className="step-wrap flex items-center" key={label} style={{ flex: 1 }}>
-              <div className={`step ${state}`}>
-                <div className="step-circle">{idx}</div>
-                <span className="step-label">{label}</span>
-              </div>
-              {i < STEPS.length - 1 && <div className="step-divider" />}
-            </div>
-          );
-        })}
+        {step === 2 && (
+          <>
+            <label style={label}>Coverage Limit</label>
+            <input style={input} type="number" value={form.coverage}
+              onChange={e => set('coverage', e.target.value)} />
+            <label style={label}>Deductible</label>
+            <input style={input} type="number" value={form.deductible}
+              onChange={e => set('deductible', e.target.value)} />
+            <label style={label}>Annual Premium</label>
+            <input style={input} type="number" value={form.premium}
+              onChange={e => set('premium', e.target.value)} />
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <label style={label}>Effective Date</label>
+            <input style={input} type="date" value={form.effective}
+              onChange={e => set('effective', e.target.value)} />
+            <label style={label}>Expiry Date</label>
+            <input style={input} type="date" value={form.expiry}
+              onChange={e => set('expiry', e.target.value)} />
+            <p style={{color:'#64748B', fontSize:'14px'}}>
+              {form.type} · {form.state} · Coverage ${form.coverage} · Deductible ${form.deductible} · Premium ${form.premium}
+            </p>
+          </>
+        )}
+
+        {error && <p style={{color:'#DC2626', fontSize:'14px'}}>{error}</p>}
+
+        <div style={{marginTop:'8px'}}>
+          {step > 1 && <button style={secondary} onClick={() => { setError(''); setStep(step - 1); }}>Back</button>}
+          {step < 3 && <button style={button} onClick={next}>Next</button>}
+          {step === 3 && <button style={button} onClick={submit}>Submit Quote</button>}
+          <button style={secondary} onClick={() => navigate('/customer/dashboard')}>Cancel</button>
+        </div>
       </div>
-
-      {/* STEP 1 */}
-      {step === 1 && (
-        <div className="card">
-          <h3>Choose a coverage type</h3>
-          <p className="text-muted mb-16">Select the line of business you want to insure.</p>
-          <div className="coverage-grid">
-            {LINES_OF_BUSINESS.map((lob) => (
-              <button
-                key={lob}
-                type="button"
-                className={`coverage-option${
-                  form.line_of_business === lob ? ' selected' : ''
-                }`}
-                onClick={() => update('line_of_business', lob)}
-              >
-                <LobIcon lob={lob} className="coverage-option-icon" />
-                <span>{formatLob(lob)}</span>
-                <span className="text-muted" style={{ fontSize: '0.75rem', fontWeight: 400 }}>
-                  {LOB_DESCRIPTIONS[lob]}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="flex-gap mt-24">
-            <button
-              className="btn btn-primary"
-              disabled={!form.line_of_business}
-              onClick={() => setStep(2)}
-            >
-              Continue
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 2 */}
-      {step === 2 && (
-        <div className="card">
-          <div className="flex-between mb-16">
-            <h3 style={{ margin: 0 }}>Policy Details</h3>
-            <span className="badge badge-blue">
-              {formatLob(form.line_of_business)}
-            </span>
-          </div>
-
-          <div className="detail-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="state">State</label>
-              <select
-                id="state"
-                className="form-select"
-                value={form.state}
-                onChange={(e) => update('state', e.target.value)}
-              >
-                <option value="">Select a state</option>
-                {STATES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="coverage_limit">Coverage Limit ($)</label>
-              <input
-                id="coverage_limit"
-                type="number"
-                className="form-input"
-                value={form.coverage_limit}
-                onChange={(e) => update('coverage_limit', e.target.value)}
-              />
-              <div className="form-helper">Max $5,000,000</div>
-              {errors.coverage_limit && (
-                <div className="form-error">{errors.coverage_limit}</div>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="deductible">Deductible ($)</label>
-              <input
-                id="deductible"
-                type="number"
-                className="form-input"
-                value={form.deductible}
-                onChange={(e) => update('deductible', e.target.value)}
-              />
-              <div className="form-helper">Must be less than coverage limit</div>
-              {errors.deductible && (
-                <div className="form-error">{errors.deductible}</div>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="premium">Annual Premium ($)</label>
-              <input
-                id="premium"
-                type="number"
-                className="form-input"
-                value={form.premium}
-                onChange={(e) => update('premium', e.target.value)}
-              />
-              <div className="form-helper">
-                State minimums: TX AUTO min $500, CA min $600, NY min $700, FL min $550
-                {minPremium ? ` — ${form.state} min $${minPremium}` : ''}
-              </div>
-              {errors.premium && (
-                <div className="form-error">{errors.premium}</div>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="effective_date">Effective Date</label>
-              <input
-                id="effective_date"
-                type="date"
-                className="form-input"
-                value={form.effective_date}
-                onChange={(e) => update('effective_date', e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="expiry_date">Expiry Date</label>
-              <input
-                id="expiry_date"
-                type="date"
-                className="form-input"
-                value={form.expiry_date}
-                onChange={(e) => update('expiry_date', e.target.value)}
-              />
-              <div className="form-helper">Minimum 1 year after start date</div>
-              {errors.expiry_date && (
-                <div className="form-error">{errors.expiry_date}</div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex-gap mt-16">
-            <button className="btn btn-secondary" onClick={() => setStep(1)}>
-              Back
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={!step2Complete}
-              onClick={() => setStep(3)}
-            >
-              Review Quote
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 3 */}
-      {step === 3 && !result?.success && (
-        <div className="card">
-          <h3>Review and Submit</h3>
-          {result && !result.success && (
-            <div className="alert alert-error">{result.error}</div>
-          )}
-          <div className="detail-grid mt-16">
-            <Detail label="Coverage Type" value={formatLob(form.line_of_business)} />
-            <Detail label="State" value={form.state} />
-            <Detail label="Coverage Limit" value={formatCurrency(form.coverage_limit)} />
-            <Detail label="Deductible" value={formatCurrency(form.deductible)} />
-            <Detail label="Annual Premium" value={formatCurrency(form.premium)} />
-            <Detail label="Monthly Premium" value={formatCurrency(monthlyPremium)} />
-            <Detail label="Effective Date" value={form.effective_date} />
-            <Detail label="Expiry Date" value={form.expiry_date} />
-            <Detail label="Maximum Claim Payout" value={formatCurrency(maxPayout)} />
-          </div>
-          <div className="flex-gap mt-24">
-            <button className="btn btn-secondary" onClick={() => setStep(2)}>
-              Back
-            </button>
-            <button className="btn btn-primary" onClick={handleSubmit}>
-              Submit Quote
-            </button>
-          </div>
-        </div>
-      )}
-
-      {result?.success && (
-        <div className="card">
-          <div className="alert alert-success">
-            Quote submitted successfully! Your policy ID is{' '}
-            <strong>{result.policy_id}</strong> (status: QUOTE).
-          </div>
-          <Link to="/customer/policies" className="btn btn-primary">
-            View My Policies
-          </Link>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Detail({ label, value }) {
-  return (
-    <div className="detail-item">
-      <div className="detail-label">{label}</div>
-      <div className="detail-value">{value}</div>
     </div>
   );
 }
